@@ -3,13 +3,18 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { database } from "@/lib/firebase"
 import { ref, get, push, update } from "firebase/database"
-import { MessageCircle, X, Send, Bot } from "lucide-react"
+import { MessageCircle, X, Send, Bot, ShoppingCart, ExternalLink, Sparkles, Package } from "lucide-react"
+import Link from "next/link"
 
 // Minimal product shape to pass to the LLM context
-type LiteProduct = { id: string; name: string; price: number; category?: string }
+type LiteProduct = { id: string; name: string; price: number; category?: string; imageUrl?: string; images?: string[] }
 
-// Local chat message type
-type ChatMsg = { role: "user" | "assistant"; content: string }
+// Local chat message type - Enhanced with product recommendations
+type ChatMsg = { 
+  role: "user" | "assistant"; 
+  content: string;
+  products?: Array<{ id: string; name: string; price: number; imageUrl?: string; reason?: string }>;
+}
 
 // Helper: persistent customer id
 function getOrCreateCustomerId(): string {
@@ -34,6 +39,8 @@ async function fetchProducts(): Promise<LiteProduct[]> {
       name: (p?.name || "").toString(),
       price: Number(p?.price || 0),
       category: (p?.category || "").toString(),
+      imageUrl: (p?.imageUrl || "").toString(),
+      images: Array.isArray(p?.images) ? p.images : [],
     }))
     // Limit to top 50 by createdAt desc if present
     const sorted = items
@@ -149,7 +156,7 @@ export default function IshiChatWidget() {
       }
       const data = await res.json()
 
-      // Append assistant reply
+      // Append assistant reply with products if available
       if (data?.reply) {
         let replyText = String(data.reply).trim()
         // Soft-guard to avoid repeated greeting when conversation already ongoing
@@ -157,7 +164,28 @@ export default function IshiChatWidget() {
         if (recentAssistantExists) {
           replyText = replyText.replace(/^namaste!?[,\.\s-]*/i, "").trim()
         }
-        setMessages((m) => [...m, { role: "assistant" as const, content: replyText }])
+        
+        // Parse recommended products if present
+        let recommendedProducts: Array<{ id: string; name: string; price: number; imageUrl?: string; reason?: string }> = []
+        if (data.recommendedProducts && Array.isArray(data.recommendedProducts) && data.recommendedProducts.length > 0) {
+          recommendedProducts = data.recommendedProducts.slice(0, 3).map((rp: any) => {
+            // Find full product details from local products array
+            const fullProduct = products.find(p => p.id === rp.id || p.name.toLowerCase().includes(rp.name?.toLowerCase() || ''))
+            return {
+              id: rp.id || fullProduct?.id || '',
+              name: rp.name || fullProduct?.name || 'Unknown Product',
+              price: rp.price || fullProduct?.price || 0,
+              imageUrl: fullProduct?.imageUrl || (Array.isArray(fullProduct?.images) && fullProduct.images.length > 0 ? fullProduct.images[0] : undefined),
+              reason: rp.reason || undefined,
+            }
+          }).filter((p: any) => p.id) // Only include products with valid IDs
+        }
+        
+        setMessages((m) => [...m, { 
+          role: "assistant" as const, 
+          content: replyText,
+          products: recommendedProducts.length > 0 ? recommendedProducts : undefined,
+        }])
 
         // Persist assistant message and update chat meta
         try {
@@ -165,6 +193,7 @@ export default function IshiChatWidget() {
           await push(ref(database, `chats/${custIdRef.current}/messages`), {
             role: "assistant",
             content: replyText,
+            products: recommendedProducts.length > 0 ? recommendedProducts : null,
             createdAt: now,
           })
           await update(ref(database, `chats/${custIdRef.current}/meta`), {
@@ -364,101 +393,254 @@ export default function IshiChatWidget() {
 
   return (
     <>
-      {/* Floating button */}
+      {/* Floating button - Enhanced */}
       {!open && (
         <button
           aria-label="Open Ishi chat"
           onClick={() => setOpen(true)}
-          className="fixed bottom-4 right-4 z-50 h-12 w-12 rounded-full bg-orange-600 hover:bg-orange-700 text-white shadow-lg flex items-center justify-center"
+          className="group fixed bottom-4 right-4 z-50 h-14 w-14 rounded-full bg-gradient-to-br from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white shadow-2xl hover:shadow-[0_20px_40px_rgba(251,146,60,0.4)] flex items-center justify-center transition-all duration-500 hover:scale-110 border-2 border-orange-400/50 hover:border-orange-300 overflow-hidden"
         >
-          <MessageCircle className="h-6 w-6" />
+          {/* Animated Background Pulse */}
+          <div className="absolute inset-0 bg-orange-400 rounded-full animate-ping opacity-20"></div>
+          <div className="absolute inset-0 bg-gradient-to-br from-orange-300/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+          
+          {/* Icon with Animation */}
+          <MessageCircle className="h-7 w-7 relative z-10 group-hover:rotate-12 transition-transform duration-500" />
+          
+          {/* Sparkle Effect */}
+          <div className="absolute top-1 right-1 w-2 h-2 bg-white rounded-full opacity-0 group-hover:opacity-100 group-hover:animate-ping"></div>
+          
+          {/* Online Status Indicator */}
+          <div className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white shadow-md animate-pulse"></div>
         </button>
       )}
 
-      {/* Chat panel */}
+      {/* Chat panel - Enhanced Premium Design */}
       {open && (
-        <div className="fixed bottom-4 right-4 z-50 w-80 max-h-[70vh] bg-white border shadow-xl rounded-lg flex flex-col overflow-hidden">
-          {/* Header */}
-          <div className="flex items-center justify-between px-3 py-2 bg-orange-600 text-white">
-            <div className="flex items-center gap-2">
-              <Bot className="h-5 w-5" />
+        <div className="fixed bottom-4 right-4 z-50 w-[380px] max-w-[calc(100vw-2rem)] max-h-[85vh] bg-white border-2 border-orange-200 shadow-[0_25px_60px_rgba(0,0,0,0.3)] rounded-2xl flex flex-col overflow-hidden">
+          {/* Enhanced Header with Glassmorphism */}
+          <div className="relative flex items-center justify-between px-4 py-3 bg-gradient-to-br from-orange-500 via-orange-600 to-orange-700 text-white overflow-hidden">
+            {/* Animated Background Pattern */}
+            <div className="absolute inset-0 opacity-20">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-white rounded-full blur-3xl animate-pulse"></div>
+              <div className="absolute bottom-0 left-0 w-24 h-24 bg-orange-300 rounded-full blur-2xl animate-pulse" style={{ animationDelay: '1s' }}></div>
+            </div>
+            
+            <div className="relative z-10 flex items-center gap-3">
+              {/* Animated Bot Icon */}
+              <div className="relative w-10 h-10 bg-white/20 backdrop-blur-sm rounded-xl flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform duration-300">
+                <Bot className="h-5 w-5 text-white" />
+                <div className="absolute -top-0.5 -right-0.5 w-3 h-3 bg-green-400 rounded-full border-2 border-orange-600 animate-pulse"></div>
+              </div>
               <div>
-                <div className="text-sm font-semibold">Ishi</div>
-                <div className="text-[11px] opacity-90">Sales & Support Assistant</div>
+                <div className="text-base font-bold flex items-center gap-2">
+                  Ishi
+                  <Sparkles className="h-3.5 w-3.5 text-yellow-300 animate-pulse" />
+                </div>
+                <div className="text-xs opacity-95 font-medium">AI Sales & Support Assistant</div>
               </div>
             </div>
-            <button onClick={() => setOpen(false)} aria-label="Close" className="p-1 hover:bg-white/10 rounded">
-              <X className="h-4 w-4" />
+            <button 
+              onClick={() => setOpen(false)} 
+              aria-label="Close" 
+              className="relative z-10 p-2 hover:bg-white/20 rounded-lg transition-all duration-300 hover:scale-110 hover:rotate-90"
+            >
+              <X className="h-5 w-5" />
             </button>
           </div>
 
-          {/* Tickets summary (top 1-2) */}
+          {/* Enhanced Tickets summary */}
           {visibleTickets.length > 0 && (
-            <div className="px-3 py-2 border-b bg-orange-50/60">
-              <div className="text-[12px] text-orange-800">Recent tickets:</div>
-              <ul className="space-y-1 mt-1">
+            <div className="px-4 py-3 border-b-2 border-orange-100 bg-gradient-to-r from-orange-50 via-orange-50/50 to-orange-50">
+              <div className="flex items-center gap-2 text-sm font-semibold text-orange-800 mb-2">
+                <Package className="h-4 w-4" />
+                <span>Your Recent Tickets</span>
+              </div>
+              <ul className="space-y-1.5">
                 {visibleTickets.map((t) => (
-                  <li key={t.id} className="text-[12px] text-gray-700">
-                    #{t.id.slice(-6)} • {t.subject || "(no subject)"} • {t.status}
+                  <li key={t.id} className="text-xs text-gray-700 bg-white px-3 py-2 rounded-lg shadow-sm border border-orange-100 flex items-center justify-between">
+                    <div className="flex-1 min-w-0">
+                      <span className="font-semibold text-orange-600">#{t.id.slice(-6)}</span>
+                      <span className="mx-1.5 text-gray-400">•</span>
+                      <span className="truncate">{t.subject || "(no subject)"}</span>
+                    </div>
+                    <span className={`ml-2 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                      t.status === 'open' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600'
+                    }`}>
+                      {t.status}
+                    </span>
                   </li>
                 ))}
               </ul>
             </div>
           )}
 
-          {/* Messages */}
-          <div ref={listRef} className="flex-1 overflow-y-auto px-3 py-2 space-y-2 bg-gray-50">
+          {/* Enhanced Messages Section with Product Cards */}
+          <div ref={listRef} className="flex-1 overflow-y-auto px-3 py-3 space-y-3 bg-gradient-to-br from-gray-50 via-white to-gray-50">
             {messages.map((m, idx) => (
-              <div key={idx} className={`flex ${m.role === "assistant" ? "justify-start" : "justify-end"}`}>
-                <div
-                  className={`max-w-[85%] px-3 py-2 rounded-2xl text-sm shadow ${
-                    m.role === "assistant" ? "bg-white text-gray-900" : "bg-orange-600 text-white"
-                  }`}
-                >
-                  {m.content}
+              <div key={idx} className="group/msg">
+                <div className={`flex ${m.role === "assistant" ? "justify-start" : "justify-end"}`}>
+                  <div
+                    className={`max-w-[85%] px-4 py-2.5 rounded-2xl text-sm shadow-md transition-all duration-300 group-hover/msg:shadow-lg ${
+                      m.role === "assistant" 
+                        ? "bg-white text-gray-900 border border-gray-200 rounded-tl-sm" 
+                        : "bg-gradient-to-br from-orange-500 to-orange-600 text-white rounded-tr-sm"
+                    }`}
+                  >
+                    {/* Message Content */}
+                    <div className="leading-relaxed">{m.content}</div>
+                    
+                    {/* Product Recommendations - Enhanced Table Format */}
+                    {m.products && m.products.length > 0 && (
+                      <div className="mt-4 space-y-3">
+                        {/* Product Table Header */}
+                        <div className="flex items-center justify-between bg-gradient-to-r from-orange-500 to-orange-600 text-white px-3 py-2 rounded-lg shadow-md">
+                          <div className="flex items-center gap-2">
+                            <Package className="h-4 w-4" />
+                            <span className="text-sm font-bold">Recommended Products ({m.products.length})</span>
+                          </div>
+                          <ShoppingCart className="h-4 w-4" />
+                        </div>
+                        
+                        {/* Products Table */}
+                        <div className="bg-white border-2 border-orange-200 rounded-xl overflow-hidden shadow-lg">
+                          <table className="w-full text-sm">
+                            <thead>
+                              <tr className="bg-gradient-to-r from-orange-50 to-orange-100 border-b-2 border-orange-200">
+                                <th className="text-left px-3 py-2 font-bold text-orange-800 text-xs">Image</th>
+                                <th className="text-left px-3 py-2 font-bold text-orange-800 text-xs">Product Name</th>
+                                <th className="text-right px-3 py-2 font-bold text-orange-800 text-xs">Price</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {m.products.map((prod, pidx) => (
+                                <tr 
+                                  key={pidx}
+                                  className="border-b border-gray-200 last:border-b-0 hover:bg-orange-50 transition-colors duration-200 group/row"
+                                >
+                                  {/* Product Image */}
+                                  <td className="px-3 py-2">
+                                    <div className="w-12 h-12 bg-white rounded-lg border-2 border-gray-200 overflow-hidden flex-shrink-0 group-hover/row:border-orange-400 transition-colors duration-300">
+                                      {prod.imageUrl ? (
+                                        <img 
+                                          src={prod.imageUrl} 
+                                          alt={prod.name}
+                                          className="w-full h-full object-contain p-0.5"
+                                        />
+                                      ) : (
+                                        <div className="w-full h-full flex items-center justify-center bg-gray-100">
+                                          <Package className="h-5 w-5 text-gray-400" />
+                                        </div>
+                                      )}
+                                    </div>
+                                  </td>
+                                  
+                                  {/* Product Name */}
+                                  <td className="px-3 py-2">
+                                    <Link 
+                                      href={`/products/${prod.id}`}
+                                      className="block group/link"
+                                    >
+                                      <div className="font-semibold text-gray-900 text-xs leading-tight line-clamp-2 group-hover/link:text-orange-600 transition-colors duration-300">
+                                        {prod.name}
+                                      </div>
+                                      {/* Recommendation Reason */}
+                                      {prod.reason && (
+                                        <div className="mt-1 text-xs text-gray-600 bg-orange-100 px-2 py-0.5 rounded-md inline-block">
+                                          💡 {prod.reason}
+                                        </div>
+                                      )}
+                                    </Link>
+                                  </td>
+                                  
+                                  {/* Product Price with Action */}
+                                  <td className="px-3 py-2 text-right">
+                                    <div className="flex flex-col items-end gap-1">
+                                      <div className="text-base font-bold bg-gradient-to-r from-orange-600 to-orange-700 bg-clip-text text-transparent">
+                                        ₹{prod.price.toLocaleString('en-IN')}
+                                      </div>
+                                      <Link 
+                                        href={`/products/${prod.id}`}
+                                        className="inline-flex items-center gap-1 text-xs text-orange-600 hover:text-orange-700 font-medium opacity-0 group-hover/row:opacity-100 transition-all duration-300"
+                                      >
+                                        <span>View</span>
+                                        <ExternalLink className="h-3 w-3" />
+                                      </Link>
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                        
+                        {/* Action Footer */}
+                        <div className="flex items-center justify-between bg-gradient-to-r from-gray-50 to-orange-50 px-3 py-2 rounded-lg border border-orange-200">
+                          <div className="text-xs text-gray-600 italic flex items-center gap-1.5">
+                            <ShoppingCart className="h-3 w-3 text-orange-600" />
+                            <span>Click on any product to view details</span>
+                          </div>
+                          <div className="text-xs font-semibold text-orange-600">
+                            {m.products.length} {m.products.length === 1 ? 'Option' : 'Options'}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}
             {loading && (
-              <div className="text-xs text-gray-500">Ishi is typing…</div>
+              <div className="flex items-center gap-2 text-sm text-gray-500 animate-pulse">
+                <div className="flex gap-1">
+                  <div className="w-2 h-2 bg-orange-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                  <div className="w-2 h-2 bg-orange-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                  <div className="w-2 h-2 bg-orange-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                </div>
+                <span className="font-medium">Ishi is thinking...</span>
+              </div>
             )}
           </div>
 
-          {/* Input */}
-          <div className="p-2 border-t bg-white">
+          {/* Enhanced Input Section */}
+          <div className="p-3 border-t-2 border-gray-200 bg-gradient-to-br from-gray-50 to-white">
             {awaitingContact && (
-              <div className="mb-2 p-2 border rounded-md bg-orange-50">
-                <div className="text-xs font-medium text-orange-800 mb-2">Complaint ke liye contact details zaroori hain</div>
-                <div className="flex flex-col gap-2">
+              <div className="mb-3 p-3 border-2 border-orange-300 rounded-xl bg-gradient-to-br from-orange-50 to-orange-100/50 shadow-md">
+                <div className="flex items-center gap-2 text-sm font-bold text-orange-800 mb-3">
+                  <Sparkles className="h-4 w-4" />
+                  <span>Complaint Registration - Contact Details Required</span>
+                </div>
+                <div className="flex flex-col gap-2.5">
                   <input
                     value={contactDraft.name}
                     onChange={(e) => setContactDraft((d) => ({ ...d, name: e.target.value }))}
-                    placeholder="Name (required)"
-                    className="text-sm border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                    placeholder="Your Name (required) *"
+                    className="text-sm border-2 border-orange-200 rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all duration-300 bg-white"
                   />
                   <input
                     value={contactDraft.phone}
                     onChange={(e) => setContactDraft((d) => ({ ...d, phone: e.target.value }))}
-                    placeholder="Phone (required)"
-                    className="text-sm border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                    placeholder="Phone Number (required) *"
+                    className="text-sm border-2 border-orange-200 rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all duration-300 bg-white"
                   />
                   <input
                     value={contactDraft.email}
                     onChange={(e) => setContactDraft((d) => ({ ...d, email: e.target.value }))}
                     placeholder="Email (optional)"
-                    className="text-sm border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                    className="text-sm border-2 border-orange-200 rounded-lg px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all duration-300 bg-white"
                   />
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 mt-1">
                     <button
                       onClick={submitContactAndCreateTicket}
                       disabled={loading}
-                      className="h-9 px-3 inline-flex items-center justify-center rounded-md bg-orange-600 text-white hover:bg-orange-700 disabled:opacity-60"
+                      className="flex-1 h-10 px-4 inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-orange-500 to-orange-600 text-white font-semibold hover:from-orange-600 hover:to-orange-700 disabled:opacity-60 shadow-md hover:shadow-lg transition-all duration-300 hover:scale-[1.02]"
                     >
-                      Save & Create Ticket
+                      <Package className="h-4 w-4" />
+                      <span>Save & Create Ticket</span>
                     </button>
                     <button
                       onClick={cancelAwaitingContact}
-                      className="h-9 px-3 inline-flex items-center justify-center rounded-md border border-gray-300 text-gray-700 hover:bg-gray-50"
+                      className="h-10 px-4 inline-flex items-center justify-center rounded-lg border-2 border-gray-300 text-gray-700 font-medium hover:bg-gray-100 transition-all duration-300"
                     >
                       Cancel
                     </button>
@@ -467,31 +649,43 @@ export default function IshiChatWidget() {
               </div>
             )}
             <div className="flex items-center gap-2">
-              <input
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (awaitingContact) return
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault()
-                    onSend()
-                  }
-                }}
-                disabled={loading || awaitingContact}
-                placeholder="Ask about products, prices, support…"
-                className="flex-1 text-sm border rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-orange-500 disabled:bg-gray-100 disabled:text-gray-400"
-              />
+              <div className="relative flex-1">
+                <input
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (awaitingContact) return
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault()
+                      onSend()
+                    }
+                  }}
+                  disabled={loading || awaitingContact}
+                  placeholder="Ask about products, prices, support..."
+                  className="w-full text-sm border-2 border-gray-200 rounded-xl px-4 py-2.5 pr-10 focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent disabled:bg-gray-100 disabled:text-gray-400 transition-all duration-300 shadow-sm hover:shadow-md"
+                />
+                {/* Character counter for long messages */}
+                {input.length > 100 && (
+                  <div className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400">
+                    {input.length}
+                  </div>
+                )}
+              </div>
               <button
                 onClick={onSend}
-                disabled={loading || awaitingContact}
-                className="h-9 w-9 inline-flex items-center justify-center rounded-md bg-orange-600 text-white hover:bg-orange-700 disabled:opacity-60"
+                disabled={loading || awaitingContact || !input.trim()}
+                className="group h-10 w-10 inline-flex items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 text-white hover:from-orange-600 hover:to-orange-700 disabled:opacity-50 disabled:cursor-not-allowed shadow-md hover:shadow-lg transition-all duration-300 hover:scale-110 disabled:hover:scale-100"
                 aria-label="Send"
               >
-                <Send className="h-4 w-4" />
+                <Send className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-0.5" />
               </button>
             </div>
-            <div className="mt-1 text-[10px] text-gray-500">
-              Ishi only discusses this website. Don’t share sensitive info.
+            <div className="mt-2 text-[10px] text-gray-500 flex items-center justify-between">
+              <span>Ishi only discusses this website. Don’t share sensitive info.</span>
+              <div className="flex items-center gap-1 text-green-600">
+                <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></div>
+                <span className="font-medium">Online</span>
+              </div>
             </div>
           </div>
         </div>

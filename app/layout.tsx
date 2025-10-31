@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Inter } from 'next/font/google'
 import './globals.css'
 import { Navbar } from '@/components/layout/navbar'
+import { Footer } from '@/components/layout/footer'
 import { CartProvider } from '@/contexts/cart-context'
 import SitePopup from '@/components/ui/site-popup'
 import IshiChatWidget from '@/components/ishi/ishi-chat-widget'
@@ -25,6 +26,7 @@ export default function RootLayout({
         <CartProvider>
           <Navbar />
           {children}
+          <Footer />
           <SitePopup />
           <IshiChatWidget />
         </CartProvider>

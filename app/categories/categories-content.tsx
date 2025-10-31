@@ -24,6 +24,9 @@ export function CategoriesContent() {
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [availability, setAvailability] = useState<string>('all')
+  const [minPrice, setMinPrice] = useState<string>('')
+  const [maxPrice, setMaxPrice] = useState<string>('')
 
   const searchParams = useSearchParams()
 
@@ -128,6 +131,25 @@ export function CategoriesContent() {
       })
     }
 
+    // Filter by custom price range
+    if (minPrice || maxPrice) {
+      const min = minPrice ? parseFloat(minPrice) : 0
+      const max = maxPrice ? parseFloat(maxPrice) : Infinity
+      result = result.filter(product => {
+        const price = product.price
+        return price >= min && price <= max
+      })
+    }
+
+    // Filter by availability
+    if (availability === 'in-stock') {
+      result = result.filter(product => product.stock > 0)
+    } else if (availability === 'low-stock') {
+      result = result.filter(product => product.stock > 0 && product.stock <= 5)
+    } else if (availability === 'out-of-stock') {
+      result = result.filter(product => product.stock === 0)
+    }
+
     // Sort products
     switch (sortBy) {
       case 'price-low':
@@ -136,6 +158,15 @@ export function CategoriesContent() {
       case 'price-high':
         result.sort((a, b) => b.price - a.price)
         break
+      case 'name-asc':
+        result.sort((a, b) => a.name.localeCompare(b.name))
+        break
+      case 'name-desc':
+        result.sort((a, b) => b.name.localeCompare(a.name))
+        break
+      case 'popularity':
+        result.sort((a, b) => (b.stock - a.stock))
+        break
       case 'newest':
       default:
         result.sort((a, b) => b.createdAt - a.createdAt)
@@ -143,7 +174,7 @@ export function CategoriesContent() {
     }
 
     setFilteredProducts(result)
-  }, [products, selectedCategory, searchTerm, sortBy, priceRange])
+  }, [products, selectedCategory, searchTerm, sortBy, priceRange, availability, minPrice, maxPrice])
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
@@ -168,16 +199,26 @@ export function CategoriesContent() {
 
   return (
     <div className="container mx-auto px-4 py-8">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
         <div className="mb-4 md:mb-0">
-          <h1 className="text-3xl font-bold">
+          <h1 className="text-3xl md:text-4xl font-bold bg-gradient-to-r from-orange-600 to-orange-500 bg-clip-text text-transparent">
             {selectedCategory === 'all' 
               ? 'All Products' 
               : categories.find(cat => cat.id === selectedCategory)?.name || 'Products'}
           </h1>
-          <p className="text-gray-600">
-            {filteredProducts.length} products found
-          </p>
+          <div className="flex items-center gap-4 mt-2">
+            <p className="text-gray-600 font-medium">
+              {filteredProducts.length} products found
+            </p>
+            {filteredProducts.length > 0 && (
+              <div className="flex items-center gap-2 text-sm">
+                <div className="flex items-center gap-1 text-green-600">
+                  <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                  <span className="font-medium">{filteredProducts.filter(p => p.stock > 0).length} Available</span>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
         
         <div className="flex flex-col md:flex-row gap-4 w-full md:w-auto">
@@ -218,34 +259,57 @@ export function CategoriesContent() {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
         {/* Filters */}
         <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
+          <Card className="border-2 border-orange-100 shadow-lg">
+            <CardHeader className="bg-gradient-to-r from-orange-50 to-white">
+              <CardTitle className="flex items-center gap-2 text-orange-700">
                 <Filter className="h-5 w-5" />
                 Filters
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="space-y-6 pt-6">
               <div>
-                <h3 className="font-medium mb-2">Categories</h3>
+                <h3 className="font-semibold mb-3 text-gray-900 flex items-center gap-2">
+                  <Package className="h-4 w-4 text-orange-600" />
+                  Categories
+                </h3>
                 <div className="space-y-2">
                   <Button
                     variant={selectedCategory === 'all' ? 'default' : 'ghost'}
-                    className="w-full justify-start"
+                    className={`w-full justify-start transition-all ${
+                      selectedCategory === 'all' 
+                        ? 'bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-lg' 
+                        : 'hover:bg-orange-50'
+                    }`}
                     onClick={() => setSelectedCategory('all')}
                   >
+                    <ShoppingBag className="h-4 w-4 mr-2" />
                     All Categories
+                    <Badge className="ml-auto bg-white text-orange-600">{products.length}</Badge>
                   </Button>
-                  {categories.map((category) => (
-                    <Button
-                      key={category.id}
-                      variant={selectedCategory === category.id ? 'default' : 'ghost'}
-                      className="w-full justify-start"
-                      onClick={() => setSelectedCategory(category.id)}
-                    >
-                      {category.name}
-                    </Button>
-                  ))}
+                  {categories.map((category) => {
+                    const count = products.filter(p => p.category === category.id).length
+                    return (
+                      <Button
+                        key={category.id}
+                        variant={selectedCategory === category.id ? 'default' : 'ghost'}
+                        className={`w-full justify-start transition-all ${
+                          selectedCategory === category.id 
+                            ? 'bg-gradient-to-r from-orange-500 to-orange-600 text-white shadow-lg' 
+                            : 'hover:bg-orange-50'
+                        }`}
+                        onClick={() => setSelectedCategory(category.id)}
+                      >
+                        {category.name}
+                        <Badge className={`ml-auto ${
+                          selectedCategory === category.id 
+                            ? 'bg-white text-orange-600' 
+                            : 'bg-orange-100 text-orange-700'
+                        }`}>
+                          {count}
+                        </Badge>
+                      </Button>
+                    )
+                  })}
                 </div>
               </div>
 
@@ -263,9 +327,61 @@ export function CategoriesContent() {
                       key={range.value}
                       variant={priceRange === range.value ? 'default' : 'ghost'}
                       className="w-full justify-start"
-                      onClick={() => setPriceRange(range.value)}
+                      onClick={() => {
+                        setPriceRange(range.value)
+                        setMinPrice('')
+                        setMaxPrice('')
+                      }}
                     >
                       {range.label}
+                    </Button>
+                  ))}
+                </div>
+                
+                {/* Custom Price Range */}
+                <div className="mt-4 space-y-2">
+                  <h4 className="text-sm font-medium text-gray-700">Custom Range</h4>
+                  <div className="flex gap-2">
+                    <Input
+                      type="number"
+                      placeholder="Min"
+                      value={minPrice}
+                      onChange={(e) => {
+                        setMinPrice(e.target.value)
+                        setPriceRange('all')
+                      }}
+                      className="text-sm"
+                    />
+                    <Input
+                      type="number"
+                      placeholder="Max"
+                      value={maxPrice}
+                      onChange={(e) => {
+                        setMaxPrice(e.target.value)
+                        setPriceRange('all')
+                      }}
+                      className="text-sm"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="font-medium mb-2">Availability</h3>
+                <div className="space-y-2">
+                  {[
+                    { label: 'All Products', value: 'all' },
+                    { label: 'In Stock', value: 'in-stock' },
+                    { label: 'Low Stock (≤5)', value: 'low-stock' },
+                    { label: 'Out of Stock', value: 'out-of-stock' },
+                  ].map((item) => (
+                    <Button
+                      key={item.value}
+                      variant={availability === item.value ? 'default' : 'ghost'}
+                      className="w-full justify-start"
+                      onClick={() => setAvailability(item.value)}
+                    >
+                      {item.label}
                     </Button>
                   ))}
                 </div>
@@ -275,9 +391,12 @@ export function CategoriesContent() {
                 <h3 className="font-medium mb-2">Sort By</h3>
                 <div className="space-y-2">
                   {[
-                    { label: 'Newest', value: 'newest' },
+                    { label: 'Newest First', value: 'newest' },
                     { label: 'Price: Low to High', value: 'price-low' },
                     { label: 'Price: High to Low', value: 'price-high' },
+                    { label: 'Name: A to Z', value: 'name-asc' },
+                    { label: 'Name: Z to A', value: 'name-desc' },
+                    { label: 'Most Popular', value: 'popularity' },
                   ].map((sort) => (
                     <Button
                       key={sort.value}
@@ -296,6 +415,59 @@ export function CategoriesContent() {
 
         {/* Products */}
         <div className="md:col-span-3">
+          {/* Active Filters Display */}
+          {(selectedCategory !== 'all' || searchTerm || priceRange !== 'all' || availability !== 'all' || minPrice || maxPrice) && (
+            <div className="mb-6 p-4 bg-gradient-to-r from-orange-50 via-white to-orange-50 rounded-lg border-2 border-orange-100">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="font-semibold text-gray-900 flex items-center gap-2">
+                  <Filter className="h-4 w-4 text-orange-600" />
+                  Active Filters
+                </h3>
+                <Button 
+                  variant="ghost" 
+                  size="sm"
+                  onClick={() => {
+                    setSelectedCategory('all')
+                    setSearchTerm('')
+                    setPriceRange('all')
+                    setAvailability('all')
+                    setMinPrice('')
+                    setMaxPrice('')
+                  }}
+                  className="text-orange-600 hover:text-orange-700 hover:bg-orange-100"
+                >
+                  Clear All
+                </Button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {selectedCategory !== 'all' && (
+                  <Badge className="bg-orange-100 text-orange-700 px-3 py-1">
+                    Category: {categories.find(c => c.id === selectedCategory)?.name}
+                  </Badge>
+                )}
+                {searchTerm && (
+                  <Badge className="bg-blue-100 text-blue-700 px-3 py-1">
+                    Search: "{searchTerm}"
+                  </Badge>
+                )}
+                {priceRange !== 'all' && (
+                  <Badge className="bg-green-100 text-green-700 px-3 py-1">
+                    Price: {priceRange.split('-').map(p => `₹${p}`).join(' - ')}
+                  </Badge>
+                )}
+                {(minPrice || maxPrice) && (
+                  <Badge className="bg-green-100 text-green-700 px-3 py-1">
+                    Custom Price: ₹{minPrice || '0'} - ₹{maxPrice || '∞'}
+                  </Badge>
+                )}
+                {availability !== 'all' && (
+                  <Badge className="bg-purple-100 text-purple-700 px-3 py-1">
+                    {availability === 'in-stock' ? 'In Stock' : availability === 'low-stock' ? 'Low Stock' : 'Out of Stock'}
+                  </Badge>
+                )}
+              </div>
+            </div>
+          )}
           {filteredProducts.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <Package className="h-12 w-12 text-gray-400 mb-4" />
@@ -307,6 +479,10 @@ export function CategoriesContent() {
                 setSelectedCategory('all')
                 setSearchTerm('')
                 setPriceRange('all')
+                setAvailability('all')
+                setMinPrice('')
+                setMaxPrice('')
+                setSortBy('newest')
               }}>
                 Clear all filters
               </Button>

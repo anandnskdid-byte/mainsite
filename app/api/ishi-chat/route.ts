@@ -102,6 +102,7 @@ export async function POST(req: NextRequest) {
         ticketSubject: null,
         ticketId: null,
         customerUpdate: { name: null, email: null, phone: null },
+        recommendedProducts: [],
       })
     }
 
@@ -148,13 +149,26 @@ You MUST reply strictly as JSON with the following structure:
     "name": string|null,
     "email": string|null,
     "phone": string|null
-  }
+  },
+  "recommendedProducts": [            // array of 1-3 relevant products (optional)
+    {
+      "id": string,                   // exact product ID from context
+      "name": string,                 // product name
+      "price": number,                // product price
+      "reason": string                // brief reason why recommended (e.g., "Best for your budget", "Popular choice", "Perfect for wall finishing")
+    }
+  ]
 }
 No extra keys. No markdown. No code fences.
 Rules:
 - For any complaint/ticket creation, collect customer's name and phone first (email optional).
 - If name or phone are missing in Context->Customer, ask for them in your reply and set "action": "none".
 - After details are available, include them in "customerUpdate" and set "action": "create_ticket" with an appropriate "ticketSubject".
+- ONLY recommend products when user explicitly asks for: product suggestions, shopping help, "what products", "show me", "I need", price inquiries, or product searches.
+- DO NOT recommend products for: greetings, complaints, general questions, order status, shipping queries, thank you messages, or casual conversation.
+- When recommending, include 1-3 relevant products in "recommendedProducts" using exact product data from Context->Products.
+- Match by name, category, or relevance. Provide helpful "reason" for each (in Hindi/Hinglish if appropriate).
+- If user is complaining or discussing issues, focus on support - do NOT push products.
 `
 
     const contextBlock = `
@@ -200,6 +214,7 @@ Products (top 20):\n${productLines || '- none'}
         ticketSubject: null,
         ticketId: null,
         customerUpdate: { name: null, email: null, phone: null },
+        recommendedProducts: [],
       })
     }
     const apiData: any = await resp.json()
@@ -236,6 +251,14 @@ Products (top 20):\n${productLines || '- none'}
         email: parsed?.customerUpdate?.email ?? null,
         phone: parsed?.customerUpdate?.phone ?? null,
       },
+      recommendedProducts: Array.isArray(parsed?.recommendedProducts) 
+        ? parsed.recommendedProducts.slice(0, 3).map((p: any) => ({
+            id: String(p?.id || ''),
+            name: String(p?.name || ''),
+            price: Number(p?.price || 0),
+            reason: String(p?.reason || ''),
+          })).filter((p: any) => p.id && p.name)
+        : [],
     }
 
     return NextResponse.json(safe)
@@ -248,6 +271,7 @@ Products (top 20):\n${productLines || '- none'}
       ticketSubject: null,
       ticketId: null,
       customerUpdate: { name: null, email: null, phone: null },
+      recommendedProducts: [],
     })
   }
 }

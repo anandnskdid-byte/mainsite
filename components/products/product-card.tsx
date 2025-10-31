@@ -118,19 +118,23 @@ export function ProductCard({ product, compact = false, square = false }: Produc
     }
   }
 
-  // Compact card: image + title only (supports square thumbnail)
+  // Compact card: image + title only (supports square thumbnail) - Enhanced for Desktop
   if (compact) {
     if (square) {
       return (
-        <Card className="h-full flex flex-col hover:shadow-md transition-shadow">
-          <Link href={productId ? `/products/${productId}` : '#'} className="block">
-            <div className="relative bg-white">
+        <Card className="h-full flex flex-col hover:shadow-lg md:hover:shadow-xl transition-all duration-500 border-0 bg-transparent md:bg-white/50 md:backdrop-blur-sm">
+          <Link href={productId ? `/products/${productId}` : '#'} className="block group/link">
+            {/* Enhanced Image Container for Desktop */}
+            <div className="relative bg-white md:bg-gradient-to-br md:from-gray-50 md:via-white md:to-gray-50 rounded-t-lg md:rounded-t-2xl overflow-hidden">
+              {/* Desktop: Floating Glow Effect */}
+              <div className="hidden md:block absolute inset-0 bg-gradient-to-br from-orange-400/20 to-purple-400/20 blur-md opacity-0 group-hover/link:opacity-50 transition-opacity duration-500 z-0"></div>
+              
               <div className="relative w-full" style={{ paddingTop: '100%' }}>
                 {images.length > 0 ? (
                   <img
                     src={images[0] || "/placeholder.svg"}
                     alt={productName}
-                    className="absolute inset-0 h-full w-full object-contain p-2 rounded-t-lg"
+                    className="absolute inset-0 h-full w-full object-contain p-2 md:p-3 rounded-t-lg transition-all duration-700 group-hover/link:scale-110 md:group-hover/link:scale-[1.15] filter group-hover/link:brightness-105 md:group-hover/link:brightness-110 md:group-hover/link:contrast-105 z-10"
                     onError={(e) => {
                       const target = (e.target as HTMLImageElement)
                       target.style.display = 'none'
@@ -145,14 +149,85 @@ export function ProductCard({ product, compact = false, square = false }: Produc
                 >
                   <Package className="h-10 w-10 text-gray-400" />
                 </div>
+                
+                {/* Desktop: Image Overlay Effect */}
+                <div className="hidden md:block absolute inset-0 bg-gradient-to-t from-black/10 via-transparent to-transparent opacity-0 group-hover/link:opacity-100 transition-opacity duration-500 z-10"></div>
+                
+                {/* Desktop: Quick View Icon */}
+                <div className="hidden md:flex absolute bottom-2 right-2 w-8 h-8 bg-white/90 backdrop-blur-sm rounded-full items-center justify-center shadow-lg opacity-0 group-hover/link:opacity-100 transition-all duration-300 transform translate-y-2 group-hover/link:translate-y-0 z-20 hover:scale-110 hover:bg-white">
+                  <svg className="w-4 h-4 text-orange-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                  </svg>
+                </div>
               </div>
             </div>
-            <CardContent className="p-3">
-              <h3 className="font-medium text-sm line-clamp-2 text-center">
+            
+            {/* Enhanced Content Section */}
+            <CardContent className="p-2 md:p-3 bg-transparent md:bg-gradient-to-br md:from-white md:to-gray-50/50 rounded-b-lg md:rounded-b-2xl">
+              {/* Product Name with Enhanced Typography */}
+              <h3 className="font-medium md:font-semibold text-xs md:text-sm line-clamp-2 text-gray-800 md:text-gray-900 group-hover/link:text-orange-600 md:group-hover/link:text-orange-700 transition-colors duration-300 mb-1 md:mb-2 leading-tight">
                 {productName}
               </h3>
-              <div className="mt-1 text-sm font-semibold text-orange-600 text-center">
-                ₹{productPrice.toLocaleString('en-IN')}
+              
+              {/* Price Section with Enhanced Styling */}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-baseline gap-1 md:gap-1.5">
+                  <span className="text-sm md:text-base font-semibold md:font-bold text-orange-600 md:bg-gradient-to-r md:from-orange-600 md:to-orange-700 md:bg-clip-text md:text-transparent group-hover/link:scale-105 transition-transform duration-300">
+                    ₹{productPrice.toLocaleString('en-IN')}
+                  </span>
+                  {hasDiscount && (
+                    <span className="hidden md:inline text-xs text-gray-400 line-through">
+                      ₹{mrp.toLocaleString('en-IN')}
+                    </span>
+                  )}
+                </div>
+                
+                {/* Desktop: Rating Stars */}
+                {typeof rating === 'number' && (
+                  <div className="hidden md:flex items-center gap-0.5">
+                    <Star className="h-3 w-3 fill-yellow-500 text-yellow-500" />
+                    <span className="text-xs text-gray-600 font-medium">{rating.toFixed(1)}</span>
+                  </div>
+                )}
+              </div>
+              
+              {/* Desktop: Additional Info */}
+              <div className="hidden md:flex items-center justify-between mt-2 text-xs">
+                <div className="flex items-center gap-1 text-gray-500">
+                  <div className="w-1.5 h-1.5 bg-green-500 rounded-full group-hover/link:animate-pulse"></div>
+                  <span className="font-medium">Available</span>
+                </div>
+                {hasDiscount && (
+                  <Badge className="bg-gradient-to-r from-red-500 to-red-600 text-white text-[10px] px-2 py-0.5 font-bold shadow-sm">
+                    -{discountPercent}%
+                  </Badge>
+                )}
+              </div>
+              
+              {/* Desktop: Hover Add to Cart Button */}
+              <div className="hidden md:block opacity-0 group-hover/link:opacity-100 transition-all duration-300 transform translate-y-2 group-hover/link:translate-y-0 mt-2">
+                <button 
+                  onClick={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    handleAddToCart()
+                  }}
+                  disabled={productStock <= 0 || isAdding}
+                  className="w-full bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white text-xs font-semibold py-1.5 px-3 rounded-lg transition-all duration-300 transform hover:scale-[1.02] shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
+                >
+                  {isAdding ? (
+                    <>
+                      <div className="animate-spin rounded-full h-3 w-3 border-2 border-white border-t-transparent"></div>
+                      <span>Adding...</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingCart className="h-3.5 w-3.5" />
+                      <span>{productStock <= 0 ? 'Out of Stock' : 'Add to Cart'}</span>
+                    </>
+                  )}
+                </button>
               </div>
             </CardContent>
           </Link>
